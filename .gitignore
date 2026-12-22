@@ -1,0 +1,24 @@
+# Runtime state and secrets
+data/
+/models.json
+*.log
+.env
+.env.*
+
+# Build outputs
+build/
+release/
+dist/
+*.spec
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local tooling and editor state
+.ptc/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

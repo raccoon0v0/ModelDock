@@ -1,0 +1,43 @@
+ModelDock v1.1.0 — Third-party notices
+======================================
+
+ModelDock is an independently written desktop control panel. It is not
+affiliated with or endorsed by the vendors of the models it can start.
+
+The packaged Windows distribution includes the following third-party runtime
+software. The original license texts distributed alongside this notice are
+in the licenses/ directory where available.
+
+PySide6 / shiboken6 6.12.1 and Qt libraries
+  Copyright (c) The Qt Company Ltd. and contributors.
+  ModelDock uses PySide6 under the GNU Lesser General Public License v3.0
+  (LGPL-3.0-only); PySide6 is also offered by its authors under GPLv2,
+  GPLv3 or a commercial license. Qt libraries remain under their respective
+  licenses and notices. The application's own MIT license does not replace
+  the licenses of these bundled libraries.
+  Project: https://doc.qt.io/qtforpython-6/
+  Sources and licensing: https://doc.qt.io/qt-6/licensing.html
+  LGPLv3 text: licenses/LGPL-3.0.txt
+  You may replace the bundled Qt/PySide6 libraries with compatible builds;
+  the distribution is a one-directory bundle and does not disable this option.
+
+psutil 7.2.2
+  Copyright (c) Jay Loden, Dave Daoust, Giampaolo Rodola and contributors.
+  Distributed under the BSD 3-Clause License.
+  Project: https://github.com/giampaolo/psutil
+  License text: licenses/psutil-BSD-3-Clause.txt
+
+Python 3.12 and CPython standard-library extensions
+  Copyright (c) Python Software Foundation.
+  Distributed under the Python Software Foundation License Version 2.
+  Project: https://www.python.org/
+
+PyInstaller 6.16.0 (used at build time; bootloader included in the application)
+  Copyright (c) PyInstaller Development Team.
+  Distributed under GPLv2 with the PyInstaller bootloader exception; the
+  exception permits distribution of bundled applications under their own terms.
+  Project: https://pyinstaller.org/
+
+Model weights, model files, llama.cpp binaries and user configuration are not
+redistributed in this release archive. ModelDock only launches a user-supplied
+llama-server executable and GGUF files on the user's own computer.
