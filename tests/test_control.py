@@ -10,10 +10,13 @@ No running model, fixed D:\\ paths, or network connection is required.
 from __future__ import annotations
 
 import os
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 PROJECT = Path(__file__).resolve().parent.parent
@@ -22,9 +25,10 @@ if str(PROJECT) not in sys.path:
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from modeldock.backend import ModelBackend, ModelRegistry, ModelSpec, _palette, infer_quantization  # noqa: E402
+from modeldock import __version__  # noqa: E402
+from modeldock.backend import APP_VERSION, ModelBackend, ModelRegistry, ModelSpec, _palette, default_data_dir, infer_quantization  # noqa: E402
 from modeldock.dialogs import ConfirmDialog, LogDialog, ModelDialog  # noqa: E402
-from modeldock.shortcut import ensure_desktop_shortcut  # noqa: E402
+from modeldock.shortcut import _ps_quote, ensure_desktop_shortcut  # noqa: E402
 from modeldock.window import MainWindow  # noqa: E402
 
 
@@ -67,6 +71,10 @@ class RegistryTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._temp.cleanup()
+
+    def test_package_and_registry_versions_are_consistent(self) -> None:
+        self.assertEqual(__version__, APP_VERSION)
+        self.assertEqual(__version__, "1.1.1")
 
     def test_empty_registry_is_created_portably(self) -> None:
         self.assertEqual(self.registry.models, [])
@@ -256,6 +264,86 @@ class QtSurfaceTests(unittest.TestCase):
         ok, message = ensure_desktop_shortcut("ModelDock")
         self.assertFalse(ok)
         self.assertIn("源码模式", message)
+
+
+class PortableEnvironmentTests(unittest.TestCase):
+    """First-run behavior must not assume this developer machine's profile or paths."""
+
+    def setUp(self) -> None:
+        self._temp = tempfile.TemporaryDirectory(prefix="ModelDock-portable-")
+        self.root = Path(self._temp.name)
+
+    def tearDown(self) -> None:
+        self._temp.cleanup()
+
+    def test_explicit_data_dir_override(self) -> None:
+        target = self.root / "自定义 数据"
+        with patch.dict(os.environ, {"MODELDOCK_DATA_DIR": str(target)}, clear=True):
+            self.assertEqual(default_data_dir(), target.resolve())
+
+    def test_packaged_first_launch_writes_beside_exe(self) -> None:
+        app = self.root / "已解压 便携版" / "ModelDock.exe"
+        app.parent.mkdir()
+        app.write_bytes(b"fixture")
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(app)), patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(default_data_dir(), app.parent / "data")
+            self.assertTrue((app.parent / "data").is_dir())
+
+    def test_packaged_read_only_location_falls_back_to_localappdata(self) -> None:
+        app = self.root / "read only" / "ModelDock.exe"
+        app.parent.mkdir()
+        app.write_bytes(b"fixture")
+        local = self.root / "Local App Data"
+        with (
+            patch.object(sys, "frozen", True, create=True),
+            patch.object(sys, "executable", str(app)),
+            patch.dict(os.environ, {"LOCALAPPDATA": str(local)}, clear=True),
+            patch.object(Path, "write_text", side_effect=PermissionError("read-only medium")),
+        ):
+            self.assertEqual(default_data_dir(), local / "ModelDock")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows .lnk integration")
+    def test_packaged_shortcut_unicode_desktop_and_move_repair(self) -> None:
+        desktop = self.root / "桌面 O'Brien 便携测试"
+        first = self.root / "旧位置 with space" / "ModelDock.exe"
+        first.parent.mkdir()
+        first.write_bytes(b"fixture")
+        env = {"MODELDOCK_DESKTOP_DIR": str(desktop), "MODELDOCK_NO_SHORTCUT": "0"}
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(first)), patch.dict(os.environ, env, clear=False):
+            ok, message = ensure_desktop_shortcut("ModelDock")
+            self.assertTrue(ok, message)
+            self.assertIn("已创建", message)
+            self.assertIn(str(desktop), message)
+            self.assertEqual(self._read_shortcut(desktop / "ModelDock.lnk")["TargetPath"], str(first.resolve()))
+
+            moved = self.root / "新位置 Q4_K_XL & 中文" / "ModelDock.exe"
+            moved.parent.mkdir()
+            moved.write_bytes(b"fixture")
+            with patch.object(sys, "executable", str(moved)):
+                ok, message = ensure_desktop_shortcut("ModelDock")
+                self.assertTrue(ok, message)
+                self.assertIn("已更新", message)
+                props = self._read_shortcut(desktop / "ModelDock.lnk")
+                self.assertEqual(props["TargetPath"], str(moved.resolve()))
+                self.assertEqual(props["WorkingDirectory"], str(moved.parent.resolve()))
+                self.assertTrue(props["IconLocation"].lower().startswith(str(moved.resolve()).lower()))
+                self.assertIn("ModelDock", props["Description"])
+
+    @staticmethod
+    def _read_shortcut(link: Path) -> dict[str, str]:
+        script = "\n".join([
+            "$ErrorActionPreference = 'Stop'",
+            "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)",
+            f"$link = (New-Object -ComObject WScript.Shell).CreateShortcut({_ps_quote(str(link))})",
+            "@{TargetPath=$link.TargetPath; WorkingDirectory=$link.WorkingDirectory; IconLocation=$link.IconLocation; Description=$link.Description} | ConvertTo-Json -Compress",
+        ])
+        completed = subprocess.run(
+            ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", __import__("base64").b64encode(script.encode("utf-16le")).decode("ascii")],
+            capture_output=True,
+            timeout=20,
+            check=True,
+        )
+        return json.loads(completed.stdout.decode("utf-8-sig").strip())
 
 
 if __name__ == "__main__":

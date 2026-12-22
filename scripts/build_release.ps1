@@ -11,7 +11,7 @@ user configuration are not placed in the release directory.
 [CmdletBinding()]
 param(
     [string]$Python = 'python',
-    [string]$Version = '1.1.0'
+    [string]$Version = '1.1.1'
 )
 
 $ErrorActionPreference = 'Stop'

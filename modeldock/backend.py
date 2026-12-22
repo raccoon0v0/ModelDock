@@ -26,7 +26,7 @@ from typing import Any
 
 import psutil
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 SCHEMA_VERSION = 2
 LOG_ROTATE_BYTES = 8 * 1024 * 1024
 

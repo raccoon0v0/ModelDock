@@ -1,13 +1,13 @@
 # ModelDock · 本地模型管家
 
-[![Version](https://img.shields.io/badge/version-1.1.0-2dd4bf)](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.0)
+[![Version](https://img.shields.io/badge/version-1.1.1-2dd4bf)](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.1)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-60a5fa)](https://github.com/raccoon0v0/ModelDock#当前边界)
 [![License](https://img.shields.io/badge/license-MIT-f6bc57)](LICENSE)
-[![Release](https://img.shields.io/badge/download-v1.1.0%20win64-60a5fa)](https://github.com/raccoon0v0/ModelDock/releases/download/v1.1.0/ModelDock-v1.1.0-win64.zip)
+[![Release](https://img.shields.io/badge/download-v1.1.1%20win64-60a5fa)](https://github.com/raccoon0v0/ModelDock/releases/download/v1.1.1/ModelDock-v1.1.1-win64.zip)
 
 一个轻量、可移植的本地大模型桌面控制台：集中管理多个 GGUF 模型，查看显存与内存，启动、停止、切换本地 `llama.cpp` 服务，实时看日志，并把 OpenAI 兼容接口地址复制到剪贴板。
 
-> **v1.1.0 起不再依赖这台电脑上原有的 PowerShell 启停脚本，也不再硬编码 `D:\dsh-home`。** 模型通过界面自行添加，软件可直接启动 `llama-server.exe`，也能在别的 Windows 电脑上使用。
+> **v1.1 起不再依赖这台电脑上原有的 PowerShell 启停脚本，也不再硬编码 `D:\dsh-home`。** 模型通过界面自行添加，软件可直接启动 `llama-server.exe`，也能在别的 Windows 电脑上使用。v1.1.1 进一步加固了全新电脑上的首次启动、快捷方式创建与 Unicode 路径兼容。
 
 ## 功能
 
@@ -17,19 +17,21 @@
 - **单模型运行保护**：一台机器建议一次只跑一个模型；从 A 切到 B 前先确认，再停止旧模型、启动新模型，不会同时抢显存。
 - **实时日志**：独立的「模型日志 / 管家操作」弹窗，自动刷新，可打开日志目录或手动刷新。
 - **可移植配置**：端口、上下文、GPU 层数、量化文件路径、视觉投影 `mmproj` 和额外参数都可在界面配置。
-- **桌面快捷方式**：打包版首次启动自动为当前用户创建 `ModelDock.lnk`；移动文件夹后再次启动会自动修复目标路径。
+- **桌面快捷方式**：打包版首次启动自动为当前用户创建 `ModelDock.lnk`；移动文件夹后再次启动会自动修复目标路径。创建过程在后台线程执行，不阻塞主界面；支持中文、空格和 OneDrive 重定向桌面。
 
 ![ModelDock 界面](docs/preview.webp)
 
 ## 直接使用
 
-1. 从 [GitHub Releases](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.0) 下载并解压 `ModelDock-v1.1.0-win64.zip`，保留整个 `ModelDock` 文件夹。
+1. 从 [GitHub Releases](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.1) 下载并解压 `ModelDock-v1.1.1-win64.zip`，保留整个 `ModelDock` 文件夹。
 2. 双击其中的 `ModelDock.exe`。首次启动会在桌面创建同名快捷方式；之后也可以从桌面启动。
 3. 首次打开是空列表，点击右上角 **＋ 添加模型**。
 4. 填入本机的 `llama-server.exe` 与 GGUF 文件，保存后点击卡片上的 **启动模型**。
 5. 状态变为 **运行中 / 服务在线** 后即可对话，或点 **复制 API** 给其他客户端使用。
 
 > 发布包只包含界面与运行环境，**不包含模型权重、`llama-server.exe` 或 CUDA 运行库**。请自备与本机显卡/CPU 匹配的 llama.cpp 和 GGUF 文件。未配置模型的电脑也能正常打开软件。
+
+> **关于首次运行提示**：v1.1.1 未使用商业代码签名证书，从浏览器下载后 Windows SmartScreen 可能显示“未知发布者”。确认来源和 SHA-256 后可通过“更多信息 → 仍要运行”启动；这不影响软件功能。
 
 ### 添加模型
 
@@ -119,13 +121,24 @@ data/
 
 - 只有打包版（不是源码运行）会在启动后维护当前用户桌面上的 `ModelDock.lnk`，指向当前 exe 并更新图标与工作目录。
 - 已有同名快捷方式会被更新；不希望自动创建时，可在启动前设置 `MODELDOCK_NO_SHORTCUT=1`。
+- 快捷方式由 Windows 自带的 PowerShell / WScript.Shell 在当前用户桌面创建，不需要管理员权限；创建在后台执行，即使企业策略阻止该操作，软件本身仍可继续使用。
+- `MODELDOCK_DESKTOP_DIR` 可显式指定快捷方式目录，用于受管桌面、测试环境或桌面目录重定向。正常使用无需设置。
 - 软件不使用开机自启、计划任务、注册表启动项，也不会自动拉起模型。模型服务只监听 `127.0.0.1`。
 
-## 已验证范围（v1.1.0）
+## v1.1.1 可移植性修复
 
-- 自动化单元/离屏界面测试 **13 项全部通过**：配置读写、空状态、模型增删、重复端口、参数校验、命令行构造、资源读取、日志、模态弹窗和路径推理。
+- **不阻塞启动**：桌面快捷方式改在守护线程中创建，冷启动 PowerShell 较慢或失败时不冻结界面。
+- **Unicode 路径**：强制子进程使用 UTF-8 输出，中文用户名、桌面名、程序目录与含空格/单引号的路径都能正确创建、回读与修复 `.lnk`。
+- **减少环境依赖**：优先使用 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`，即使 `PATH` 被精简仍可创建快捷方式。
+- **首次运行与只读目录**：发布包解压后可于同目录自动创建干净 `data\`；若程序目录只读，会回退到 `%LOCALAPPDATA%\ModelDock`；`MODELDOCK_DATA_DIR` 可显式覆盖。
+- **可重复验证**：新增真实 `.lnk` 的 Unicode/移动修复集成测试、版本一致性检查与上述数据目录测试，共 18 项自动化测试。
+
+## 已验证范围（v1.1.0 基线 + v1.1.1 加固）
+
+- 自动化单元/离屏界面测试 **18 项全部通过**：配置读写、版本一致性、空状态、模型增删、重复端口、参数校验、命令行构造、资源读取、日志、模态弹窗和路径推理；以及首次启动数据位置、只读回退、显式目录覆盖、Unicode 桌面 `.lnk` 创建与搬移修复。
 - 真实引擎集成测试：便携后端使用独立临时配置直接启动 GLM-4.7-Flash，约 **8.8 秒**就绪；`/v1/chat/completions` 返回 HTTP 200；停止约 **1.2 秒**后进程、PID 与健康状态全部释放。
 - 发布版 GUI 端到端验收覆盖：空注册表首次启动、在界面添加 GLM 与 Gemma、编辑、拒绝重复端口、重启保留配置、真实启动/切换/停止、日志、复制 API、桌面快捷方式自动创建和关闭界面保留服务。带空格路径与多模态字段的命令构造由自动化测试覆盖。
+- v1.1.1 打包版在隔离目录完成黑盒首次启动：不继承开发用模型配置，无 Python/PyPI 安装步骤，自动创建 `data`，后台自动创建并回读 `.lnk`，搬移到含中文、空格、撇号的新目录后成功修复目标。详见 [验证记录](docs/VERIFICATION.md)。
 
 完整测试记录与已知限制见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 
@@ -143,7 +156,7 @@ python main.py
 powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1
 ```
 
-构建脚本默认 `-Python` 为 `powershell` 的 `python`，可显式指定解释器：`-Python 'D:\dsh-home\python\python.exe'`。产物位于 `release\ModelDock\`，并将 README、许可证、第三方声明一起放入发布目录，最后生成 `release\ModelDock-v1.1.0-win64.zip`。
+构建脚本默认 `-Python` 为 `powershell` 的 `python`，可显式指定解释器：`-Python 'D:\dsh-home\python\python.exe'`。产物位于 `release\ModelDock\`，并将 README、许可证、第三方声明一起放入发布目录，最后生成 `release\ModelDock-v1.1.1-win64.zip`。
 
 ```text
 model-control/
@@ -166,6 +179,7 @@ model-control/
 ## 当前边界
 
 - 支持 Windows 10/11 x64；未提供 macOS/Linux 包或安装向导。
+- 发布包未做商业 Authenticode 签名，SmartScreen 可能给出未知发布者提示；企业 SmartScreen 策略是否放行由目标机器管理策略决定。发布包依赖的 Python、Qt/PySide6、psutil 与 Windows 自带组件均在包内或系统中，不需要单独安装 Python、PySide6 或 VC++ 可再发行包。
 - 这是本地模型进程管理器，不负责下载模型、自动发现权重、启动 llama.cpp 之外的推理引擎、训练、提示词管理或聊天前端。
 - 仅记录 NVIDIA GPU 的使用率/温度；AMD/Intel 或纯 CPU 机器仍可管理模型，只是 GPU 读数可能显示为不可用。
 - 不包含托盘图标、最小化到托盘、开机自启、多用户权限隔离或远程管理。请从 Windows 原生桌面会话运行，以保证系统托盘/桌面快捷方式等行为一致。

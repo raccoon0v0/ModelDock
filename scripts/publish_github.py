@@ -17,7 +17,7 @@ import requests
 OWNER = "raccoon0v0"
 REPO = "ModelDock"
 BRANCH = "main"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 TAG = f"v{VERSION}"
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "release" / f"ModelDock-{TAG}-win64.zip"
@@ -50,13 +50,12 @@ FILES = [
     "licenses/psutil-BSD-3-Clause.txt",
 ]
 
-COMMIT_MESSAGE = """feat: ModelDock v1.1.0 portable local model manager
+COMMIT_MESSAGE = """fix: ModelDock v1.1.1 portable startup and shortcut reliability
 
-- empty-state onboarding and UI for adding/editing/removing GGUF models
-- portable data directory, Windows desktop shortcut and direct process manager
-- live GPU/RAM metrics, model and activity logs, API address copy
-- guarded model start/stop/switch, health checks and multi-modal mmproj support
-- PyInstaller build script, MIT license, third-party notices and verification notes
+- create the desktop shortcut asynchronously so Windows startup stays responsive
+- keep Unicode desktop and executable paths intact in shortcut diagnostics
+- prefer built-in Windows PowerShell and allow isolated shortcut target overrides
+- expand first-run, read-only fallback, Unicode shortcut and folder-move tests
 """
 
 RELEASE_NOTES = f"""## ModelDock {TAG} · Windows x64 可移植版
@@ -82,10 +81,10 @@ RELEASE_NOTES = f"""## ModelDock {TAG} · Windows x64 可移植版
 
 ### 验证摘要
 
-- 13 项自动化单元/离屏界面测试通过。
-- 真实便携后端启动 GLM-4.7-Flash 约 8.8 秒，OpenAI 兼容请求返回 HTTP 200，停止并释放约 1.2 秒。
-- 打包版桌面实测添加/编辑、重复端口拦截、真实启动/切换/停止、日志、复制 API、快捷方式与重开接管。
-- 详细范围、硬件和限制见发布包或仓库中的 `docs/VERIFICATION.md`。
+- 18 项自动化单元/离屏界面测试通过，新增首次启动数据位置、只读回退、Unicode 桌面路径、移动目录后的快捷方式修复与版本一致性测试。
+- 发布包从干净目录首次启动：无需预置配置即可进入空状态，自动创建本机 `data` 目录，并在后台为当前 Windows 用户创建桌面快捷方式。
+- 打包版实测保持模型添加/编辑、重复端口拦截、真实启动/切换/停止、日志、复制 API、配置持久化与重开接管。
+- v1.1.1 重点修复启动期快捷方式创建的阻塞与 Unicode 路径显示；详细范围、硬件和限制见发布包或仓库中的 `docs/VERIFICATION.md`。
 """
 
 TOKEN = os.environ.get("GH_TOKEN", "").strip()
@@ -139,6 +138,12 @@ def main() -> None:
         raise FileNotFoundError(ARCHIVE)
     archive_bytes = ARCHIVE.read_bytes()
     archive_sha = hashlib.sha256(archive_bytes).hexdigest()
+    release_body = RELEASE_NOTES + (
+        "\n### 发布文件校验\n\n"
+        f"- 文件：`{ARCHIVE.name}`\n"
+        f"- 大小：{len(archive_bytes):,} bytes（{len(archive_bytes) / (1024 * 1024):.2f} MiB）\n"
+        f"- SHA-256：`{archive_sha.upper()}`\n"
+    )
     print(f"release asset: {ARCHIVE.name} ({len(archive_bytes)} bytes), sha256={archive_sha}")
 
     repo = S.get(API, timeout=30)
@@ -237,20 +242,33 @@ def main() -> None:
             "tag_name": TAG,
             "target_commitish": commit_sha,
             "name": f"ModelDock {TAG} · 可移植本地模型管家",
-            "body": RELEASE_NOTES,
+            "body": release_body,
             "draft": False,
             "prerelease": False,
             "make_latest": "true",
         }).json()
     elif rel.status_code == 200:
         release = rel.json()
+        release = call("PATCH", f"{API}/releases/{release['id']}", json={
+            "body": release_body,
+            "make_latest": "true",
+        }).json()
     else:
         raise RuntimeError(f"GET release -> {rel.status_code}: {rel.text[:400]}")
     print("release:", release["html_url"])
 
     asset_name = ARCHIVE.name
     existing = next((a for a in release.get("assets", []) if a["name"] == asset_name), None)
-    if existing is not None and existing.get("state") == "uploaded" and existing.get("size") == len(archive_bytes):
+    same_uploaded_asset = (
+        existing is not None
+        and existing.get("state") == "uploaded"
+        and existing.get("size") == len(archive_bytes)
+        and (
+            not existing.get("digest")
+            or existing["digest"].lower() == f"sha256:{archive_sha.lower()}"
+        )
+    )
+    if same_uploaded_asset:
         asset = existing
         print("asset already uploaded:", asset["browser_download_url"])
     else:

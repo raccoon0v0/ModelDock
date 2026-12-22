@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
+import threading
 import traceback
 
 from PySide6.QtWidgets import QApplication, QMessageBox
@@ -27,10 +28,20 @@ def _install_exception_hook(log_file) -> None:
     sys.excepthook = hook
 
 
+def _register_desktop_shortcut(window: MainWindow, backend: ModelBackend) -> None:
+    """Register the shortcut off the GUI thread; failures never block startup."""
+    try:
+        shortcut_ok, shortcut_msg = ensure_desktop_shortcut("ModelDock")
+    except Exception as exc:  # defensive: shortcut is a convenience, not a launch prerequisite
+        shortcut_ok, shortcut_msg = False, f"桌面快捷方式创建失败：{exc}"
+    backend.record_activity("桌面快捷方式", shortcut_msg)
+    window.shortcut_status = (shortcut_ok, shortcut_msg)
+
+
 def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32":
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ModelDock.LocalModelManager.1.1")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ModelDock.LocalModelManager")
         except Exception:
             pass
     app = QApplication(argv if argv is not None else sys.argv)
@@ -48,10 +59,14 @@ def main(argv: list[str] | None = None) -> int:
         window.show()
         # Packaged builds self-register on the current user's real Desktop.
         # A moved folder repairs the shortcut target on its next normal launch.
+        # Do it in the background: a cold PowerShell start must never delay the UI.
         if getattr(sys, "frozen", False):
-            shortcut_ok, shortcut_msg = ensure_desktop_shortcut("ModelDock")
-            backend.record_activity("桌面快捷方式", shortcut_msg)
-            window.shortcut_status = (shortcut_ok, shortcut_msg)
+            threading.Thread(
+                target=_register_desktop_shortcut,
+                args=(window, backend),
+                name="ModelDockShortcut",
+                daemon=True,
+            ).start()
         return app.exec()
     except Exception as exc:
         QMessageBox.critical(

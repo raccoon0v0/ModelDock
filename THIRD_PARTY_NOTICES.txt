@@ -1,4 +1,4 @@
-ModelDock v1.1.0 — Third-party notices
+ModelDock v1.1.1 — Third-party notices
 ======================================
 
 ModelDock is an independently written desktop control panel. It is not
