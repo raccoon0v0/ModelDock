@@ -1,8 +1,9 @@
 # ModelDock · 本地模型管家
 
-[![Version](https://img.shields.io/badge/version-1.1.0-2dd4bf)](#)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-60a5fa)](#)
+[![Version](https://img.shields.io/badge/version-1.1.0-2dd4bf)](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.0)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-60a5fa)](https://github.com/raccoon0v0/ModelDock#当前边界)
 [![License](https://img.shields.io/badge/license-MIT-f6bc57)](LICENSE)
+[![Release](https://img.shields.io/badge/download-v1.1.0%20win64-60a5fa)](https://github.com/raccoon0v0/ModelDock/releases/download/v1.1.0/ModelDock-v1.1.0-win64.zip)
 
 一个轻量、可移植的本地大模型桌面控制台：集中管理多个 GGUF 模型，查看显存与内存，启动、停止、切换本地 `llama.cpp` 服务，实时看日志，并把 OpenAI 兼容接口地址复制到剪贴板。
 
@@ -22,7 +23,7 @@
 
 ## 直接使用
 
-1. 解压 `ModelDock-v1.1.0-win64.zip`，保留整个 `ModelDock` 文件夹。
+1. 从 [GitHub Releases](https://github.com/raccoon0v0/ModelDock/releases/tag/v1.1.0) 下载并解压 `ModelDock-v1.1.0-win64.zip`，保留整个 `ModelDock` 文件夹。
 2. 双击其中的 `ModelDock.exe`。首次启动会在桌面创建同名快捷方式；之后也可以从桌面启动。
 3. 首次打开是空列表，点击右上角 **＋ 添加模型**。
 4. 填入本机的 `llama-server.exe` 与 GGUF 文件，保存后点击卡片上的 **启动模型**。

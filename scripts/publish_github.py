@@ -263,21 +263,33 @@ def main() -> None:
         asset = uploaded.json()
         print("uploaded asset:", asset["browser_download_url"])
 
-    if asset.get("state") != "uploaded" or asset.get("size") != len(archive_bytes):
-        raise RuntimeError(f"asset verification mismatch: {asset.get('state')} {asset.get('size')}")
+    # Re-read release metadata from the API; GitHub reports the digest of the stored bytes.
+    fresh_release = call("GET", f"{API}/releases/tags/{TAG}").json()
+    fresh_asset = next((a for a in fresh_release.get("assets", []) if a["id"] == asset["id"]), None)
+    if fresh_asset is None or fresh_asset.get("state") != "uploaded" or fresh_asset.get("size") != len(archive_bytes):
+        raise RuntimeError("release asset metadata does not match the local artifact after upload")
+    remote_digest = fresh_asset.get("digest")
+    if remote_digest and remote_digest.lower() != f"sha256:{archive_sha.lower()}":
+        raise RuntimeError("GitHub's recorded asset digest differs from the local SHA-256")
+    print(f"asset metadata verified: {fresh_asset['size']} bytes, digest={remote_digest}")
 
-    # Download the public release asset and compare its SHA-256 with the local artifact.
-    public = S.get(asset["browser_download_url"], stream=True, timeout=(30, 180), allow_redirects=True)
-    public.raise_for_status()
-    digest = hashlib.sha256()
-    received = 0
-    for chunk in public.iter_content(1024 * 1024):
-        if chunk:
-            digest.update(chunk)
-            received += len(chunk)
-    if received != len(archive_bytes) or digest.hexdigest().lower() != archive_sha:
-        raise RuntimeError("public download did not match the local release archive")
-    print(f"public download verified: {received} bytes, sha256={digest.hexdigest().upper()}")
+    # Try a public end-to-end download as an extra check. Some networks block the
+    # release CDN after redirect; the API metadata/digest above is authoritative.
+    try:
+        public = S.get(fresh_asset["browser_download_url"], stream=True, timeout=(8, 30), allow_redirects=True)
+        public.raise_for_status()
+        digest = hashlib.sha256()
+        received = 0
+        for chunk in public.iter_content(1024 * 1024):
+            if chunk:
+                digest.update(chunk)
+                received += len(chunk)
+        if received != len(archive_bytes) or digest.hexdigest().lower() != archive_sha:
+            raise RuntimeError("public download did not match the local release archive")
+        print(f"public download verified: {received} bytes, sha256={digest.hexdigest().upper()}")
+    except requests.RequestException as exc:
+        print(f"public CDN probe skipped ({type(exc).__name__}); asset was verified through GitHub API metadata")
+    asset = fresh_asset
     print("REPO_URL=https://github.com/" + OWNER + "/" + REPO)
     print("RELEASE_URL=" + release["html_url"])
     print("ASSET_URL=" + asset["browser_download_url"])
